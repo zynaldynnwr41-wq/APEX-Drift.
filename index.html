@@ -1104,31 +1104,56 @@ function updateDrivingRig(group,T){
 // Stereo grandstand ambience, contact noise and damped steel resonances.
 // Render a seamless grandstand loop once. Each voice has its own pitch contour and vowel.
 function buildCheers(ac){
- const sr=16000,n=sr*7,buf=ac.createBuffer(2,n,sr);
- let seed=71493;
- const rnd=()=>((seed=seed*1664525+1013904223>>>0)/4294967296);
- const wave=new Float32Array(2048);
- for(let i=0;i<wave.length;i++)wave[i]=Math.sin(i*TAU/2048);
- for(let ch=0;ch<2;ch++){
-  const out=buf.getChannelData(ch);
-  for(let j=0;j<175;j++){
-   const start=Math.floor(rnd()*n),dur=Math.floor(sr*(.38+rnd()*1.27)),base=155+rnd()*260,slope=rnd()*.38-.18;
-   let phase=rnd()*2048;
-   for(let i=0;i<dur;i++){
-    const u=i/dur,v=wave[(u*1024)|0],env=u<.1?u*10:u>.75?(1-u)*4:1;
-    phase+=2048*base/sr*(1+slope*u+.21*v+.022*wave[(i*.73)&2047]);
-    const tone=wave[phase&2047]+.69*wave[(2*phase)&2047]+.46*wave[(3*phase)&2047]+.19*wave[(4*phase)&2047];
-    out[(start+i)%n]+=env*(tone+.42*(rnd()-.5));
+ const sr=22050,n=sr*12,buf=ac.createBuffer(2,n,sr);
+ const L=buf.getChannelData(0),R=buf.getChannelData(1);
+ let seed=8073;
+ const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+ const sine=Float32Array.from({length:2048},(_,i)=>Math.sin(i*TAU/2048));
+ // Pitched calls with changing vowel resonances and separate stereo positions.
+ function call(at,dur,f0,kind,vol){
+  const pos=Math.floor(at*sr),count=Math.floor(dur*sr),pan=rand()*.84+.08;
+  const left=vol*Math.sqrt(pan),right=vol*Math.sqrt(1-pan),delay=Math.round(14*pan);
+  let phase=rand()*2048;
+  const shape=kind===0?[720,1750,2800]:kind===1?[410,840,2500]:[810,1250,2650];
+  const shift=.91+rand()*.18;
+  const weights=[];
+  for(let h=1;h<=14;h++){
+   const d=h*f0/shift;
+   weights.push((.35/h+Math.exp(-(((d-shape[0])/185)**2))+.53*Math.exp(-(((d-shape[1])/240)**2))+.23*Math.exp(-(((d-shape[2])/320)**2)))/Math.sqrt(h))
+  }
+  const drift=rand()*.13-.065;
+  for(let i=0;i<count;i++){
+   const u=i/count,arc=sine[(u*1024)|0];
+   phase+=2048*f0/sr*(.88+(kind===1?.39:.18)*arc+drift*u+.016*sine[(i*.51)&2047]);
+   let v=0;
+   for(let h=1;h<=14;h++)v+=weights[h-1]*sine[(phase*h)&2047];
+   const env=Math.min(1,u*13,(1-u)*3.8);
+   const p=(pos+i)%n;
+   L[p]+=v*env*left;R[(p+delay)%n]+=v*env*right;
+  }
+ }
+ for(const t of [.12,.76,1.4,5.25,5.89,8.48,9.12,9.76]){
+  for(let j=0;j<15;j++)call(t+rand()*.095,.32+rand()*.19,(j<10?185:290)*(1+rand()*.19),0,.22)
+ }
+ for(let j=0;j<65;j++)call(rand()*12,.45+rand()*1.08,160+rand()*158,2,.105);
+ for(const t of [.21,1.76,2.1,3.55,4.27,6.12,6.7,7.56,9.91,10.38,11.24])
+  call(t,.57+rand()*.6,330+rand()*135,1,.54);
+ // Loose groups of hands, each with a short double transient.
+ for(let j=0;j<16;j++){
+  const interval=.29+rand()*.13,pan=rand(),amp=.32+rand()*.42;
+  for(let t=rand()*.5;t<12;t+=interval){
+   if(rand()<.38)continue;
+   const p=Math.floor((t+rand()*.055)*sr);
+   let last=0;
+   for(let i=0;i<950;i++){
+    const x=rand()*2-1;
+    const v=(x-last*.58)*amp*(Math.exp(-i/130)+(i>152?.55*Math.exp(-(i-152)/173):0));
+    last=x;L[(p+i)%n]+=v*pan;R[(p+i)%n]+=v*(1-pan)
    }
   }
-  for(let j=0;j<210;j++){
-   const start=Math.floor(rnd()*n),a=2+7*rnd();let last=0;
-   for(let i=0;i<640;i++){
-    const x=rnd()-.5;out[(start+i)%n]+=a*(x-last)*(1-i/640)**4;last=x;
-   }
-  }
-  let peak=0;for(let i=0;i<n;i++){const a=out[i]<0?-out[i]:out[i];if(a>peak)peak=a}
-  for(let i=0;i<n;i++)out[i]*=.94/peak;
+ }
+ for(const channel of [L,R]){
+  for(let i=0;i<n;i++)channel[i]=.87*Math.tanh(.53*(channel[i]+.16*channel[(i+n-1723)%n]+.11*channel[(i+n-3107)%n]));
  }
  return buf;
 }
@@ -1148,9 +1173,8 @@ function raceSound(ac){
   else gain.connect(bus);
   source.start(0,Math.random()*2.9);return {gain:gain.gain,hz:filter.frequency};
  }
- const voices=[channel(430,2,-.55),channel(810,3,.6),channel(1450,4,.1)];
  const scrape=channel(1500,.9,0),steel=channel(3100,6,0);
- let nextClap=0;
+
  function burst(now,duration,hz,level,ring){
   const g=ac.createGain(),src=ring?ac.createOscillator():ac.createBufferSource();
   g.gain.setValueAtTime(.00001,now);g.gain.linearRampToValueAtTime(level,now+.004);
@@ -1169,17 +1193,8 @@ function raceSound(ac){
   const preview=!active&&t<soundPreviewUntil;
   const intensity=active?(.52+.65*proximity+(lights>0?.3:0)+(streak>0?.26:0))*(inside?.83:1):preview?1:0;
   const swell=(level||0)*intensity*(.91+.09*Math.sin(t*2.7));
-  crowd.gain.setTargetAtTime(.48*swell,t,swell>0?.09:.025);
-  terrace.playbackRate.setTargetAtTime(1+proximity*.052+(streak>0?.035:0),t,.24);
-  voices.forEach((v,i)=>{
-   v.hz.setTargetAtTime([410,760,1410][i]*(1+.09*Math.sin(t*(2+i*.65)+i)+.15*proximity),t,.08);
-   v.gain.setTargetAtTime(swell*[.16,.128,.09][i]*(.82+.18*Math.cos(t*(6+i))),t,active?.18:.025);
-  });
-  if(swell>.19&&t>=nextClap){
-   nextClap=t+.05+Math.random()*.15;
-   burst(t,.074,1200+Math.random()*1150,.082*swell,false);
-   if(Math.random()<.09)burst(t,.32,1180+Math.random()*450,.007*swell,true);
-  }
+  crowd.gain.setTargetAtTime(Math.min(.83,.71*swell),t,swell>0?.075:.03);
+  terrace.playbackRate.setTargetAtTime(1+proximity*.008,t,.24);
   const rub=volume*drive.rub;
   scrape.hz.setTargetAtTime(740+drive.rub*1800+130*Math.sin(71*t),t,.024);
   scrape.gain.setTargetAtTime(.34*rub*(.8+.2*Math.sin(94*t)),t,.014);
