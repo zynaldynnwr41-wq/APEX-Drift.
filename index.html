@@ -1537,14 +1537,26 @@ function raceSound(ac){
  crowd.gain.value=0;crowd.connect(pan);pan.connect(bus);
  let nextCall=0,turn=0;
  for(let clip=0;clip<2;clip++){
-  const dur=3.2+clip*.25,buf=ac.createBuffer(1,Math.floor(ac.sampleRate*dur),ac.sampleRate),samples=buf.getChannelData(0);
-  let low=0,mid=0;
-  for(let i=0;i<samples.length;i++){
-   const t=i/ac.sampleRate,n=Math.random()*2-1;low=.984*low+.016*n;mid=.77*mid+.23*n;
-   const envelope=Math.min(1,t/.24,(dur-t)/.35)*(.65+.18*Math.sin(t*5.7+clip)+.12*Math.sin(t*12.2));
-   const voices=Math.sin(2*Math.PI*(210*t+2*Math.sin(t*1.8)))+Math.sin(2*Math.PI*(293*t+3*Math.sin(t*2.4)));
-   samples[i]=envelope*(.72*mid+1.6*low+.025*voices);
+  const dur=3.8+clip*.3,sr=ac.sampleRate,buf=ac.createBuffer(1,Math.floor(sr*dur),sr),samples=buf.getChannelData(0);
+  // Layer individually timed, voiced cheers with short handclaps; no continuous noise bed.
+  for(let j=0;j<24;j++){
+   const start=Math.random()*2.8,span=.45+Math.random()*.85,pitch=145+Math.random()*270,phase=Math.random()*6.28;
+   let p=phase;
+   for(let i=Math.floor(start*sr);i<Math.min(samples.length,(start+span)*sr);i++){
+    const t=i/sr-start,u=t/span;
+    p+=2*Math.PI*pitch*(1+.22*Math.sin(Math.PI*u)+.035*Math.sin(t*37))/sr;
+    const env=Math.min(1,u*9,(1-u)*5);
+    samples[i]+=.023*env*(Math.sin(p)+.55*Math.sin(2*p)+.32*Math.sin(3*p)+.16*Math.sin(4*p));
+   }
   }
+  for(let j=0;j<38;j++){
+   const start=Math.random()*(dur-.12);let prev=0;
+   for(let k=0;k<sr*.075;k++){
+    const i=Math.floor(start*sr)+k;if(i>=samples.length)break;
+    const n=Math.random()*2-1;samples[i]+=.045*(n-prev)*Math.exp(-k/(sr*.012));prev=n;
+   }
+  }
+  for(let i=0;i<samples.length;i++){const t=i/sr;samples[i]=Math.tanh(samples[i]*1.6)*Math.min(1,t/.18,(dur-t)/.25);}
   clips.push(buf);
  }
  const noise=ac.createBuffer(1,ac.sampleRate*3,ac.sampleRate);
