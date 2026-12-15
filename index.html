@@ -273,7 +273,7 @@ function drawHome(){
   pick.querySelector('small').textContent=card.querySelector('small')?.textContent||tr('Auswählen','Select');
  }
  $('setup').textContent=tr('Einstellungen & Tuning','Settings & tuning')+(panel.dataset.view==='setup'?'  −':'  +');
- $('shiftInfo').textContent=tr('K hochschalten · M runterschalten · 3 Gänge','K shift up · M shift down · 3 gears');
+ $('shiftInfo').textContent=tr('K hochschalten · M runterschalten · 6 Gänge','K shift up · M shift down · 6 gears');
  $('autoBox').textContent=tr('Schaltung · ','Gears · ')+(autoShift?tr('Automatik','Automatic'):tr('Manuell','Manual'));
 }
 function openView(view=''){
@@ -288,7 +288,7 @@ let autoShift=false;
 $('autoBox').onclick=()=>{autoShift=!autoShift;drawHome()};
 function shiftBy(delta){
  if(state!=='play'||lights>0)return;
- const g=clamp(drive.gear+delta,1,3);
+ const g=clamp(drive.gear+delta,1,6);
  autoShift=false;
  if(g!==drive.gear){drive.gear=g;drive.shift=.14}
  $('gearNo').textContent=drive.gear;
@@ -721,11 +721,11 @@ function update(dt){
   rate+=-side*dir*correction;
  }
  drive.yawRate=mix(drive.yawRate,rate,1-Math.exp(-dt*response*(driftIntent?17:24+12*assist)*(1-.82*drive.impactStrength*Math.exp(-Math.max(0,elapsed-drive.lastHit)*6))));
- const ratios=[top*.36,top*.68,top];
+ const ratios=[top*.22,top*.36,top*.50,top*.65,top*.82,top];
  drive.shift=Math.max(0,drive.shift-dt);
  if(autoShift&&!drive.shift){
   let g=drive.gear;
-  if(g<3&&u>ratios[g-1]*.96)g++;
+  if(g<ratios.length&&u>ratios[g-1]*.96)g++;
   else if(g>1&&u<ratios[g-2]*.74)g--;
   if(g!==drive.gear){drive.gear=g;drive.shift=.13}
  }
@@ -737,8 +737,8 @@ function update(dt){
  // Cut power at the rev limit without deleting momentum on downshifts.
  if(thrust>0 && forward>=0){
   const limit=ratios[drive.gear-1];
-  thrust*=drive.gear===3?1:clamp((limit-forward)/1.4,0,1);
-  thrust*=drive.gear===1?1:drive.gear===2?clamp(.52+u/top,0,1):clamp(.34+u/top,0,1);
+  thrust*=drive.gear===ratios.length?1:clamp((limit-forward)/1.4,0,1);
+  thrust*=clamp([1,.78,.65,.52,.43,.34][drive.gear-1]+u/top,0,1);
  }
  const resistance=.25+.00105*u*u+rough*3.2;
  if(brake&&forward>0||gas&&forward<0||hand&&!driftIntent)thrust=-Math.sign(forward)*Math.min(u/dt,hand?7:grip);
