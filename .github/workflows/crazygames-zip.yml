@@ -23,7 +23,8 @@ jobs:
           html=(root/'index.html').read_text(encoding='utf-8')
           version=re.search(r'APEX Drift – Cup ([0-9.]+)</title>',html).group(1)
           assert 'https://sdk.crazygames.com/crazygames-sdk-v3.js' in html
-          files=['index.html','three.js','GLTFLoader.js','BufferGeometryUtils.js','peer.js','NOTICE.txt','apple-touch-icon.png','2007_lamborghini_reventon.glb','fans.glb','forest.glb']+[f'p{i:02}.jpg' for i in range(19)]
+          files=['index.html','three.js','peer.js','NOTICE.txt','apex-icon.svg']
+          assert not re.search(r'\.glb|\.\/p\d\d\.jpg|data:image/jpeg;base64|sketchfab\.com|freesound\.org|commons\.wikimedia',html)
           assert all((root/f).is_file() for f in files)
           out=Path('dist');out.mkdir(exist_ok=True)
           path=out/f'APEX-Drift-{version}-CrazyGames.zip'
