@@ -5,6 +5,10 @@ on:
     branches: [main]
     paths:
       - index.html
+      - three.js
+      - peer.js
+      - NOTICE.txt
+      - 'NS9 Racing_ Nachtfahrt durch die Stadt.png'
       - .github/workflows/crazygames-zip.yml
 permissions:
   contents: read
@@ -21,13 +25,13 @@ jobs:
           import re, zipfile
           root=Path('.')
           html=(root/'index.html').read_text(encoding='utf-8')
-          version=re.search(r'APEX Drift – Cup ([0-9.]+)</title>',html).group(1)
+          version=re.search(r'NS9 Racing – Cup ([0-9.]+)</title>',html).group(1)
           assert 'https://sdk.crazygames.com/crazygames-sdk-v3.js' in html
-          files=['index.html','three.js','peer.js','NOTICE.txt','apex-icon.svg']
+          files=['index.html','three.js','peer.js','NOTICE.txt','NS9 Racing_ Nachtfahrt durch die Stadt.png']
           assert not re.search(r'\.glb|\.\/p\d\d\.jpg|data:image/jpeg;base64|sketchfab\.com|freesound\.org|commons\.wikimedia',html)
           assert all((root/f).is_file() for f in files)
           out=Path('dist');out.mkdir(exist_ok=True)
-          path=out/f'APEX-Drift-{version}-CrazyGames.zip'
+          path=out/f'NS9-Racing-{version}-CrazyGames.zip'
           with zipfile.ZipFile(path,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=6) as z:
               for f in files: z.write(root/f,f)
           with zipfile.ZipFile(path) as z:
